@@ -5,7 +5,7 @@ import com.rentvideo.dto.response.UserResponse;
 import com.rentvideo.entity.User;
 
 public interface UserService {
-  UserResponse registerUser(RegisterRequest request);
+  UserResponse registerUser(RegisterRequest request, boolean adminRequest);
 
   User findUserByEmail(String email);
 }

@@ -4,6 +4,8 @@ import com.rentvideo.dto.request.VideoRequest;
 import com.rentvideo.dto.response.VideoResponse;
 import com.rentvideo.entity.Video;
 import com.rentvideo.exception.ResourceNotFoundException;
+import com.rentvideo.exception.ConflictException;
+import com.rentvideo.repository.RentalRepository;
 import com.rentvideo.repository.VideoRepository;
 import com.rentvideo.service.VideoService;
 import org.springframework.data.domain.Page;
@@ -15,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class VideoServiceImpl implements VideoService {
   private final VideoRepository videoRepository;
+  private final RentalRepository rentalRepository;
 
-  public VideoServiceImpl(VideoRepository videoRepository) {
+  public VideoServiceImpl(VideoRepository videoRepository, RentalRepository rentalRepository) {
     this.videoRepository = videoRepository;
+    this.rentalRepository = rentalRepository;
   }
 
   @Override
@@ -52,6 +56,9 @@ public class VideoServiceImpl implements VideoService {
     video.setDirector(request.director().trim());
     video.setGenre(request.genre().trim());
     if (request.available() != null) {
+      if (request.available() && rentalRepository.existsByVideoIdAndReturnedAtIsNull(id)) {
+        throw new ConflictException("A video with an active rental cannot be marked available");
+      }
       video.setAvailable(request.available());
     }
     return toResponse(videoRepository.save(video));
@@ -61,6 +68,9 @@ public class VideoServiceImpl implements VideoService {
   public void deleteVideo(Long id) {
     if (!videoRepository.existsById(id)) {
       throw new ResourceNotFoundException("Video not found with id: " + id);
+    }
+    if (rentalRepository.existsByVideoId(id)) {
+      throw new ConflictException("A video with rental history cannot be deleted");
     }
     videoRepository.deleteById(id);
   }
